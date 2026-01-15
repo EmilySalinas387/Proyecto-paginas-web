@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Juego del Cuadrado Azul - Difícil Imposible</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body { font-family: 'Roboto', sans-serif; margin:0; padding:0; text-align:center;
+       background: linear-gradient(to right, #6a11cb, #2575fc); display:flex; flex-direction:column; align-items:center; min-height:100vh;}
+h1 { color:#fff; text-shadow:2px 2px 4px #000; margin-top:20px; font-family: 'Orbitron', sans-serif;}
+#menu, #game, #gameOverScreen {width:500px; max-width:90%; margin:30px auto; padding:25px;
+       border-radius:20px; background: rgba(255,255,255,0.95); box-shadow:0 8px 20px rgba(0,0,0,0.5); text-align:center;}
+button {padding:12px 25px; margin:10px; font-size:16px; cursor:pointer; border:none; border-radius:12px;
+        background: linear-gradient(to right, #6a11cb, #2575fc); color:#fff; font-weight:bold; box-shadow:0 5px 10px rgba(0,0,0,0.3);}
+button:hover {transform: translateY(-2px); box-shadow:0 8px 15px rgba(0,0,0,0.5);}
+#gameArea {width:100%; height:400px; background: linear-gradient(to bottom right, #f0f8ff, #e0ffff);
+           border-radius:15px; border:3px solid #000; position:relative; overflow:hidden; margin-top:20px; box-shadow: inset 0 0 10px rgba(0,0,0,0.2);}
+#square {width:50px; height:50px; background:#007bff; position:absolute; top:0; left:0; border-radius:12px; cursor:pointer; transition: all 0.05s ease;}
+#score,#time {font-size:22px; margin-top:10px; font-weight:bold; color:#333;}
+#gameOverScreen{display:none;}
+</style>
+</head>
+<body>
+
+<h1>¡Atrapá el Cuadrado Azul!</h1>
+
+<div id="menu">
+<h2>Selecciona la dificultad</h2>
+<p>Fácil: lento y progresivo</p>
+<p>Medio: rápido y retador</p>
+<p>Difícil: imposible 😈</p>
+<button onclick="startGame('facil')">Fácil</button>
+<button onclick="startGame('medio')">Medio</button>
+<button onclick="startGame('dificil')">Difícil</button>
+</div>
+
+<div id="game" style="display:none;">
+<div id="gameArea">
+<div id="square"></div>
+</div>
+<div id="score">Puntos: 0</div>
+<div id="time">Tiempo: 30s</div>
+</div>
+
+<div id="gameOverScreen">
+<h2>¡Juego terminado!</h2>
+<p id="finalScore"></p>
+<button onclick="resetGame()">Volver al menú</button>
+</div>
+
+<audio id="bgMusic" loop>
+<source src="musica.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const square=document.getElementById('square');
+const gameArea=document.getElementById('gameArea');
+const scoreDisplay=document.getElementById('score');
+const timeDisplay=document.getElementById('time');
+const menu=document.getElementById('menu');
+const gameDiv=document.getElementById('game');
+const gameOverScreen=document.getElementById('gameOverScreen');
+const finalScore=document.getElementById('finalScore');
+const bgMusic=document.getElementById('bgMusic');
+
+let score=0, speed, timeLeft, gameInterval, timerInterval, difficultyLevel='facil', clickCount=0;
+let squareX=0, squareY=0;
+
+function getRandomColor(){
+    const letters='0123456789ABCDEF';
+    let color='#';
+    for(let i=0;i<6;i++){color+=letters[Math.floor(Math.random()*16)];}
+    return color;
+}
+
+function moveSquareRandom(){
+    const maxX=gameArea.clientWidth-square.clientWidth;
+    const maxY=gameArea.clientHeight-square.clientHeight;
+    squareX=Math.floor(Math.random()*maxX);
+    squareY=Math.floor(Math.random()*maxY);
+    square.style.left=squareX+'px';
+    square.style.top=squareY+'px';
+    square.style.backgroundColor=getRandomColor();
+}
+
+// Detecta el mouse y hace huir al cuadrado
+gameArea.addEventListener('mousemove', (e)=>{
+    const rect = gameArea.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+    let dx = mouseX - (squareX + square.offsetWidth/2);
+    let dy = mouseY - (squareY + square.offsetHeight/2);
+    let distance = Math.sqrt(dx*dx + dy*dy);
+
+    if(distance < 120){ // radio de huida más amplio
+        let moveAmount;
+        if(difficultyLevel === 'dificil'){
+            moveAmount = distance<100 ? 40 : 30; // imposible de atrapar
+        } else {
+            moveAmount = distance<50 ? 15 : 8;
+        }
+        let moveX = -dx/distance*moveAmount;
+        let moveY = -dy/distance*moveAmount;
+
+        squareX=Math.min(Math.max(squareX + moveX,0),gameArea.clientWidth-square.offsetWidth);
+        squareY=Math.min(Math.max(squareY + moveY,0),gameArea.clientHeight-square.offsetHeight);
+
+        // rebote aleatorio para no trabarse en bordes
+        if(squareX<=0) squareX+=Math.random()*5+1;
+        if(squareX>=gameArea.clientWidth-square.offsetWidth) squareX-=Math.random()*5+1;
+        if(squareY<=0) squareY+=Math.random()*5+1;
+        if(squareY>=gameArea.clientHeight-square.offsetHeight) squareY-=Math.random()*5+1;
+
+        square.style.left=squareX+'px';
+        square.style.top=squareY+'px';
+    }
+});
+
+function startGame(difficulty){
+    difficultyLevel=difficulty;
+    score=0; clickCount=0;
+
+    switch(difficulty){
+        case 'facil': speed=2000; timeLeft=30; break;
+        case 'medio': speed=1500; timeLeft=25; break;
+        case 'dificil': speed=1000; timeLeft=20; break;
+    }
+
+    scoreDisplay.textContent="Puntos: "+score;
+    timeDisplay.textContent="Tiempo: "+timeLeft+"s";
+    menu.style.display='none';
+    gameDiv.style.display='block';
+    gameOverScreen.style.display='none';
+    square.style.display='block';
+
+    bgMusic.play().catch(()=>{console.log("Interacción requerida para reproducir música")});
+
+    moveSquareRandom();
+    gameInterval=setInterval(()=>{
+        if(difficultyLevel!=='dificil') moveSquareRandom();
+    },speed);
+
+    timerInterval=setInterval(()=>{
+        timeLeft--;
+        timeDisplay.textContent="Tiempo: "+timeLeft+"s";
+        if(timeLeft<=0) endGame();
+    },1000);
+}
+
+// Solo se puede hacer clic en fácil y medio
+square.addEventListener('click',()=>{
+    if(difficultyLevel==='dificil') return; // imposible
+    score++; clickCount++;
+    scoreDisplay.textContent="Puntos: "+score;
+
+    if(difficultyLevel==='facil' && clickCount%5===0 && speed>500) speed-=100;
+    if(difficultyLevel==='medio' && clickCount%3===0 && speed>400) speed-=100;
+
+    if(difficultyLevel!=='dificil'){clearInterval(gameInterval); gameInterval=setInterval(moveSquareRandom,speed);}
+});
+
+function endGame(){
+    clearInterval(gameInterval); clearInterval(timerInterval);
+    square.style.display='none'; gameDiv.style.display='none';
+    finalScore.textContent="Tu puntuación: "+score;
+    gameOverScreen.style.display='block';
+    bgMusic.pause(); bgMusic.currentTime=0;
+}
+
+function resetGame(){
+    menu.style.display='block';
+    gameOverScreen.style.display='none';
+}
+</script>
+
+</body>
+</html>
